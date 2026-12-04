@@ -18,7 +18,26 @@ const audioIcon = document.getElementById('audio-icon') as HTMLElement;
 const audioLabel = document.getElementById('audio-label') as HTMLElement;
 const chapterDots = Array.from(document.querySelectorAll<HTMLButtonElement>('.chapter-dot'));
 
-const audioEngine = new RomanticAudioEngine();
+const audioEngine = new RomanticAudioEngine((playing) => {
+  btnAudio.setAttribute('aria-pressed', String(playing));
+  btnAudio.classList.toggle('active-audio', playing);
+  audioIcon.textContent = playing ? '🎶' : '🎵';
+  audioLabel.textContent = playing ? 'Crazy For You ♪' : 'Play Song';
+});
+
+// Try gentle fade-in immediately; if browser blocks unmuted autoplay, start cleanly on first tap/click
+void audioEngine.tryAutoStart();
+
+const handleFirstInteraction = (e: Event): void => {
+  window.removeEventListener('pointerdown', handleFirstInteraction, true);
+  window.removeEventListener('keydown', handleFirstInteraction, true);
+  if (e.target instanceof Element && e.target.closest('#btn-audio')) {
+    return;
+  }
+  void audioEngine.startOnGesture();
+};
+window.addEventListener('pointerdown', handleFirstInteraction, { capture: true });
+window.addEventListener('keydown', handleFirstInteraction, { capture: true });
 
 const homeScene = new RomanticHomeScene(canvas, {
   onDoorClicked: () => triggerEnterHome(),
@@ -34,6 +53,7 @@ const homeScene = new RomanticHomeScene(canvas, {
 
 function triggerEnterHome(): void {
   overlayOutside.classList.remove('active');
+  void audioEngine.startOnGesture();
   audioEngine.playDoorChime();
   homeScene.enterHome();
 }
@@ -87,12 +107,9 @@ btnHomeReturn.addEventListener('click', () => {
   returnToHome();
 });
 
-btnAudio.addEventListener('click', () => {
-  const playing = audioEngine.toggle();
-  btnAudio.setAttribute('aria-pressed', String(playing));
-  btnAudio.classList.toggle('active-audio', playing);
-  audioIcon.textContent = playing ? '🎶' : '🎵';
-  audioLabel.textContent = playing ? 'Hearth & Music On' : 'Play Melody';
+btnAudio.addEventListener('click', (e) => {
+  e.stopPropagation();
+  void audioEngine.toggle();
 });
 
 // Chapter rail jump navigation

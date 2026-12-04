@@ -1,108 +1,253 @@
 /**
- * Pure Web Audio API romantic music-box / warm pad generator.
- * Produces soft, dreamy piano-like bell chords in F major / D minor (warm sentimental progression)
- * plus a gentle warm hearth crackle/ambience without any external audio asset dependencies.
+ * Romantic audio controller for "Crazy For You" (/assets/crazy-for-you.mp3)
+ * with smooth ease-out fade-in at start, gentle S-curve fade-out at track end,
+ * graceful pause/resume fades, and subtle Web Audio chimes for door & seal moments.
  */
 export class RomanticAudioEngine {
+  private audio: HTMLAudioElement;
   private ctx: AudioContext | null = null;
-  private masterGain: GainNode | null = null;
   private isPlaying = false;
-  private loopTimer: number | null = null;
-  private noiseNode: AudioNode | null = null;
-  private step = 0;
+  private userPaused = false;
+  private isFadingOutToPause = false;
+  private isRestartWaiting = false;
+  private targetVolume = 0.78;
+  private manualFadeStartVol = 0;
+  private manualFadeTargetVol = 0;
+  private manualFadeStartMs = 0;
+  private manualFadeDurationMs = 0;
+  private manualFadeAction: 'none' | 'fade-in' | 'fade-out-pause' = 'none';
+  private rafId: number | null = null;
+  private restartTimer: number | null = null;
+  private onStateChange?: (playing: boolean) => void;
 
-  // Warm romantic arpeggio chord progression: Fmaj7 -> Dm9 -> Bbmaj7 -> C6
-  private readonly chords: number[][] = [
-    [349.23, 440.0, 523.25, 659.25, 880.0], // Fmaj7
-    [293.66, 349.23, 440.0, 523.25, 659.25], // Dm9
-    [233.08, 349.23, 440.0, 587.33, 698.46], // Bbmaj7
-    [261.63, 329.63, 392.0, 440.0, 523.25],  // C6
-  ];
+  private readonly startFadeSec = 2.4;
+  private readonly endFadeSec = 5.0;
+  private readonly endCutoffLeadSec = 0.25;
+  private readonly restartPauseMs = 2200;
 
-  public toggle(): boolean {
-    if (this.isPlaying) {
-      this.stop();
-      return false;
-    } else {
-      this.start();
-      return true;
-    }
+  constructor(onStateChange?: (playing: boolean) => void) {
+    this.onStateChange = onStateChange;
+    this.audio = new Audio('/assets/crazy-for-you.mp3');
+    this.audio.preload = 'auto';
+    this.audio.loop = false;
+    this.audio.volume = 0;
+
+    this.audio.addEventListener('ended', () => {
+      this.handleTrackEnded();
+    });
   }
 
   public getPlaying(): boolean {
     return this.isPlaying;
   }
 
-  public start(): void {
-    if (this.isPlaying) return;
-
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!this.ctx) {
-      this.ctx = new AudioCtx();
-    }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
-    }
-
-    this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
-    this.masterGain.gain.exponentialRampToValueAtTime(0.32, this.ctx.currentTime + 1.4);
-    this.masterGain.connect(this.ctx.destination);
-
-    this.isPlaying = true;
-    this.startWarmHearth();
-    this.scheduleNextNote();
+  public getUserPaused(): boolean {
+    return this.userPaused;
   }
 
-  public stop(): void {
+  /**
+   * Attempts gentle playback on initial load; falls back gracefully when browser
+   * autoplay policy waits for the first click/tap gesture.
+   */
+  public async tryAutoStart(): Promise<boolean> {
+    if (this.userPaused || this.isPlaying) return this.isPlaying;
+    return this.start(false);
+  }
+
+  /**
+   * Called on first user interaction (e.g. clicking the door or anywhere on screen)
+   * if autoplay was initially blocked and user hasn't paused manually.
+   */
+  public async startOnGesture(): Promise<void> {
+    if (this.userPaused || this.isPlaying || this.isRestartWaiting) return;
+    await this.start(false);
+  }
+
+  public async toggle(): Promise<boolean> {
+    if (this.isPlaying && !this.isFadingOutToPause) {
+      this.userPaused = true;
+      this.pauseSmoothly();
+      return false;
+    } else {
+      this.userPaused = false;
+      await this.start(true);
+      return this.isPlaying;
+    }
+  }
+
+  public async start(fromUserToggle = false): Promise<boolean> {
+    if (this.restartTimer !== null) {
+      window.clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+      this.isRestartWaiting = false;
+    }
+
+    const fadeDurationMs =
+      fromUserToggle && this.audio.currentTime > 1 && this.audio.currentTime < (this.audio.duration || 999) - 6
+        ? 1000
+        : this.startFadeSec * 1000;
+
+    try {
+      const startVol = this.isFadingOutToPause ? this.audio.volume : 0;
+      this.audio.volume = startVol;
+      await this.audio.play();
+      this.isPlaying = true;
+      this.isFadingOutToPause = false;
+      this.beginManualFade(startVol, this.targetVolume, fadeDurationMs, 'fade-in');
+      this.startMonitorLoop();
+      this.onStateChange?.(true);
+      return true;
+    } catch {
+      this.isPlaying = false;
+      this.onStateChange?.(false);
+      return false;
+    }
+  }
+
+  public pauseSmoothly(): void {
+    if (this.restartTimer !== null) {
+      window.clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+      this.isRestartWaiting = false;
+    }
     this.isPlaying = false;
-    if (this.loopTimer !== null) {
-      window.clearTimeout(this.loopTimer);
-      this.loopTimer = null;
-    }
-    if (this.masterGain && this.ctx) {
-      const now = this.ctx.currentTime;
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setValueAtTime(Math.max(this.masterGain.gain.value, 0.001), now);
-      this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
-    }
-    if (this.noiseNode) {
-      try {
-        (this.noiseNode as AudioBufferSourceNode).stop();
-      } catch {
-        // already stopped
+    this.isFadingOutToPause = true;
+    this.onStateChange?.(false);
+    this.beginManualFade(this.audio.volume, 0, 650, 'fade-out-pause');
+    this.startMonitorLoop();
+  }
+
+  private beginManualFade(
+    from: number,
+    to: number,
+    durationMs: number,
+    action: 'fade-in' | 'fade-out-pause'
+  ): void {
+    this.manualFadeStartVol = from;
+    this.manualFadeTargetVol = to;
+    this.manualFadeStartMs = performance.now();
+    this.manualFadeDurationMs = Math.max(durationMs, 16);
+    this.manualFadeAction = action;
+  }
+
+  private startMonitorLoop(): void {
+    if (this.rafId !== null) return;
+    const tick = () => {
+      this.updateAudioEnvelope();
+      if (this.isPlaying || this.manualFadeAction !== 'none') {
+        this.rafId = requestAnimationFrame(tick);
+      } else {
+        this.rafId = null;
       }
-      this.noiseNode = null;
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private updateAudioEnvelope(): void {
+    const now = performance.now();
+
+    // 1. Handle smooth manual fade-in or fade-out-to-pause
+    if (this.manualFadeAction !== 'none') {
+      const t = Math.min(1, (now - this.manualFadeStartMs) / this.manualFadeDurationMs);
+      const eased =
+        this.manualFadeAction === 'fade-in'
+          ? 1 - Math.pow(1 - t, 3)
+          : t * t;
+      const v = this.manualFadeStartVol + (this.manualFadeTargetVol - this.manualFadeStartVol) * eased;
+      this.audio.volume = Math.max(0, Math.min(1, v));
+
+      if (t >= 1) {
+        if (this.manualFadeAction === 'fade-out-pause') {
+          this.audio.pause();
+          this.isFadingOutToPause = false;
+        }
+        this.manualFadeAction = 'none';
+      }
+      return;
     }
+
+    if (!this.isPlaying) return;
+
+    // 2. Smoothly shape the natural intro & outro envelope of the track
+    const dur = this.audio.duration;
+    const cur = this.audio.currentTime;
+    if (!Number.isFinite(dur) || dur <= 0) return;
+
+    const remaining = dur - cur;
+    if (remaining <= this.endCutoffLeadSec) {
+      this.audio.volume = 0;
+      this.audio.pause();
+      this.handleTrackEnded();
+      return;
+    }
+
+    let envelope = 1;
+    if (remaining < this.endFadeSec) {
+      // Raised-cosine S-curve fade-out into complete stillness before track cutoff
+      const p = Math.max(0, Math.min(1, (remaining - this.endCutoffLeadSec) / (this.endFadeSec - this.endCutoffLeadSec)));
+      envelope = 0.5 * (1 - Math.cos(Math.PI * p));
+    }
+
+    this.audio.volume = Math.max(0, Math.min(1, this.targetVolume * envelope));
+  }
+
+  private handleTrackEnded(): void {
+    if (this.isRestartWaiting) return;
+    this.isPlaying = false;
+    this.manualFadeAction = 'none';
+    this.audio.volume = 0;
+    this.audio.currentTime = 0;
+
+    if (this.userPaused) {
+      this.onStateChange?.(false);
+      return;
+    }
+
+    // Brief peaceful breath after the outro fades out, then softly swell back in
+    this.isRestartWaiting = true;
+    this.restartTimer = window.setTimeout(() => {
+      this.isRestartWaiting = false;
+      this.restartTimer = null;
+      if (!this.userPaused) {
+        void this.start(false);
+      }
+    }, this.restartPauseMs);
   }
 
   public playChime(freq = 659.25): void {
-    if (!this.ctx || !this.masterGain || !this.isPlaying) return;
-    this.triggerBellNote(freq, 0.12, 2.2);
-    this.triggerBellNote(freq * 1.5, 0.06, 1.8);
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playOneShotBell(freq, 0, 0.045, 1.5, ctx);
   }
 
   public playDoorChime(): void {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playOneShotBell(523.25, 0, 0.055, 1.5, ctx);
+    this.playOneShotBell(659.25, 0.16, 0.055, 1.9, ctx);
+  }
+
+  public playSealSparkle(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      this.playOneShotBell(n, idx * 0.07, 0.042, 1.6, ctx);
+    });
+  }
+
+  private ensureContext(): AudioContext | null {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
     if (!this.ctx) {
       this.ctx = new AudioCtx();
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
-    const target = this.masterGain ?? this.ctx.destination;
-    // Soft warm two-note home chime
-    this.playOneShotBell(523.25, 0, 0.09, 1.6, target);
-    this.playOneShotBell(659.25, 0.16, 0.09, 2.0, target);
-  }
-
-  public playSealSparkle(): void {
-    if (!this.ctx) return;
-    const target = this.masterGain ?? this.ctx.destination;
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((n, idx) => {
-      this.playOneShotBell(n, idx * 0.07, 0.06, 1.8, target);
-    });
+    return this.ctx;
   }
 
   private playOneShotBell(
@@ -110,22 +255,20 @@ export class RomanticAudioEngine {
     delay: number,
     volume: number,
     duration: number,
-    destination: AudioNode
+    ctx: AudioContext
   ): void {
-    if (!this.ctx) return;
-    const start = this.ctx.currentTime + delay;
-    const osc = this.ctx.createOscillator();
-    const overtone = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+    const start = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const overtoneGain = ctx.createGain();
 
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, start);
 
     overtone.type = 'triangle';
     overtone.frequency.setValueAtTime(freq * 2, start);
-
-    const overtoneGain = this.ctx.createGain();
-    overtoneGain.gain.setValueAtTime(0.18, start);
+    overtoneGain.gain.setValueAtTime(0.16, start);
 
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.linearRampToValueAtTime(volume, start + 0.025);
@@ -134,72 +277,11 @@ export class RomanticAudioEngine {
     osc.connect(gain);
     overtone.connect(overtoneGain);
     overtoneGain.connect(gain);
-    gain.connect(destination);
+    gain.connect(ctx.destination);
 
     osc.start(start);
     overtone.start(start);
     osc.stop(start + duration + 0.05);
     overtone.stop(start + duration + 0.05);
-  }
-
-  private triggerBellNote(freq: number, volume: number, duration: number): void {
-    if (!this.ctx || !this.masterGain) return;
-    this.playOneShotBell(freq, 0, volume, duration, this.masterGain);
-  }
-
-  private scheduleNextNote(): void {
-    if (!this.isPlaying || !this.ctx) return;
-    const chordIdx = Math.floor(this.step / 6) % this.chords.length;
-    const noteIdx = this.step % 6;
-    const chord = this.chords[chordIdx];
-
-    if (noteIdx === 0) {
-      // Soft bass warmth on chord root
-      this.triggerBellNote(chord[0] * 0.5, 0.075, 4.2);
-    }
-
-    const pattern = [0, 1, 2, 3, 4, 2];
-    const freq = chord[pattern[noteIdx]];
-    const velocity = noteIdx === 4 ? 0.11 : 0.075;
-    this.triggerBellNote(freq, velocity, 2.8);
-
-    this.step++;
-    const intervalMs = noteIdx === 5 ? 920 : 540;
-    this.loopTimer = window.setTimeout(() => this.scheduleNextNote(), intervalMs);
-  }
-
-  private startWarmHearth(): void {
-    if (!this.ctx || !this.masterGain) return;
-    // Gentle filtered brown-ish noise for cozy warm room atmosphere
-    const bufferSize = this.ctx.sampleRate * 3;
-    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    let lastOut = 0;
-    for (let i = 0; i < bufferSize; i++) {
-      const white = Math.random() * 2 - 1;
-      lastOut = (lastOut + 0.02 * white) / 1.02;
-      data[i] = lastOut * 2.2;
-      // Rare tiny soft hearth pop
-      if (Math.random() < 0.00018) {
-        data[i] += (Math.random() - 0.5) * 0.35;
-      }
-    }
-
-    const src = this.ctx.createBufferSource();
-    src.buffer = buffer;
-    src.loop = true;
-
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 420;
-
-    const hearthGain = this.ctx.createGain();
-    hearthGain.gain.value = 0.08;
-
-    src.connect(filter);
-    filter.connect(hearthGain);
-    hearthGain.connect(this.masterGain);
-    src.start();
-    this.noiseNode = src;
   }
 }
