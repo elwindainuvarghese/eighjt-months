@@ -1,0 +1,1082 @@
+:root {
+  --cream-paper: #fdf6ea;
+  --cream-warm: #f6ead8;
+  --ink-deep: #381e26;
+  --ink-soft: #64404b;
+  --crimson: #b82948;
+  --crimson-deep: #8c1732;
+  --blush: #f29ab0;
+  --blush-soft: #fadce5;
+  --kraft: #c8a27a;
+  --kraft-dark: #a67f58;
+  --gold-warm: #e8b878;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #160e1f;
+  color: #fff6f0;
+  font-family: 'Lora', Georgia, serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+#scene-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+
+.vignette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(22, 12, 28, 0) 48%,
+    rgba(16, 8, 22, 0.56) 100%
+  );
+}
+
+/* =========================================
+   FLOATING HUD BAR
+   ========================================= */
+.hud-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  pointer-events: none;
+}
+
+.hud-badge,
+.hud-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(24, 13, 28, 0.58);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 206, 218, 0.24);
+  color: #fff3eb;
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 24px rgba(10, 4, 14, 0.35);
+}
+
+.badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff7fa3;
+  box-shadow: 0 0 10px #ff7fa3;
+  animation: pulseDot 2.2s ease-in-out infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.35); opacity: 1; }
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-pill {
+  cursor: pointer;
+  transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+}
+
+.hud-pill:hover {
+  transform: translateY(-2px);
+  background: rgba(46, 20, 44, 0.76);
+  border-color: rgba(255, 196, 214, 0.52);
+}
+
+.hud-pill.active-audio {
+  border-color: rgba(255, 152, 180, 0.75);
+  background: rgba(98, 28, 56, 0.72);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* =========================================
+   STAGE 1 & 2 OVERLAYS (OUTSIDE & INSIDE)
+   ========================================= */
+.stage-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 68px 24px 36px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.85s ease, transform 0.85s ease;
+}
+
+.stage-overlay.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.outside-caption,
+.inside-caption {
+  text-align: center;
+  max-width: 660px;
+  padding: 10px 26px 16px;
+  border-radius: 28px;
+  background: radial-gradient(ellipse at center, rgba(18, 9, 24, 0.58) 0%, rgba(18, 9, 24, 0) 76%);
+  text-shadow: 0 4px 22px rgba(10, 4, 14, 0.92);
+}
+
+.scrap-pill-tag {
+  display: inline-block;
+  padding: 6px 16px;
+  margin-bottom: 14px;
+  background: rgba(253, 246, 234, 0.92);
+  color: var(--crimson-deep);
+  font-family: 'Special Elite', 'Courier Prime', monospace;
+  font-size: 0.84rem;
+  letter-spacing: 0.06em;
+  border-radius: 3px;
+  transform: rotate(-1.5deg);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+}
+
+.scrap-pill-tag.soft {
+  background: rgba(255, 224, 233, 0.94);
+  transform: rotate(1.2deg);
+}
+
+.outside-title,
+.inside-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(2.1rem, 4.6vw, 3.45rem);
+  line-height: 1.12;
+  color: #fff7f0;
+  margin-bottom: 10px;
+}
+
+.outside-subtitle,
+.inside-subtitle {
+  font-size: clamp(0.95rem, 1.55vw, 1.1rem);
+  line-height: 1.6;
+  color: rgba(255, 238, 232, 0.88);
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.outside-cta-wrap,
+.inside-cta-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.romantic-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 30px;
+  border: 1px solid rgba(255, 214, 224, 0.52);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(184, 41, 72, 0.92), rgba(132, 24, 52, 0.94));
+  color: #fff8f4;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.32rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 14px 36px rgba(145, 22, 54, 0.48), 0 0 28px rgba(255, 166, 190, 0.25);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+}
+
+.romantic-cta:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 18px 42px rgba(168, 28, 62, 0.62), 0 0 36px rgba(255, 178, 200, 0.42);
+}
+
+.romantic-cta .cta-glow {
+  position: absolute;
+  inset: -40%;
+  background: radial-gradient(circle, rgba(255, 232, 238, 0.28) 0%, transparent 65%);
+  animation: shimmerCta 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes shimmerCta {
+  0%, 100% { transform: translateX(-35%); opacity: 0.35; }
+  50% { transform: translateX(35%); opacity: 0.75; }
+}
+
+.hint-text {
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.76rem;
+  color: rgba(255, 232, 225, 0.76);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+}
+
+/* =========================================
+   STAGE 3: THE SCRAPBOOK LOVE LETTER
+   ========================================= */
+.letter-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 25%, rgba(38, 15, 34, 0.58), rgba(14, 7, 18, 0.82));
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  transition: opacity 0.9s ease;
+}
+
+.letter-stage.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.letter-scroll-area {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 92px 20px 96px;
+  scroll-behavior: smooth;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, rgba(0, 0, 0, 0.25) 56px, black 92px);
+  mask-image: linear-gradient(to bottom, transparent 0px, rgba(0, 0, 0, 0.25) 56px, black 92px);
+}
+
+.letter-scroll-area::-webkit-scrollbar {
+  width: 9px;
+}
+
+.letter-scroll-area::-webkit-scrollbar-track {
+  background: rgba(18, 9, 22, 0.4);
+}
+
+.letter-scroll-area::-webkit-scrollbar-thumb {
+  background: rgba(242, 154, 176, 0.48);
+  border-radius: 999px;
+}
+
+/* Floating chapter mood rail on wide screens */
+.chapter-rail {
+  position: fixed;
+  right: 26px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 32;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 12px;
+  border-radius: 20px;
+  background: rgba(25, 13, 28, 0.56);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 206, 218, 0.2);
+}
+
+.chapter-dot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 232, 236, 0.72);
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.74rem;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.25s ease, transform 0.25s ease;
+}
+
+.chapter-dot .dot-marker {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 176, 198, 0.7);
+  background: transparent;
+  flex-shrink: 0;
+  transition: background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.chapter-dot:hover,
+.chapter-dot.active {
+  color: #fff5f8;
+  transform: translateX(-2px);
+}
+
+.chapter-dot.active .dot-marker {
+  background: #ff7fa3;
+  border-color: #ffccd9;
+  transform: scale(1.25);
+  box-shadow: 0 0 10px rgba(255, 127, 163, 0.85);
+}
+
+/* =========================================
+   SCRAPBOOK PARCHMENT PAPER SHEET
+   ========================================= */
+.scrapbook-paper {
+  position: relative;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 58px clamp(26px, 6vw, 72px) 68px;
+  color: var(--ink-deep);
+  border-radius: 8px;
+  /* Cream paper layered with subtle hand-drawn watercolor hearts & "love" collage wallpaper matching uploaded images */
+  background-color: var(--cream-paper);
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(255, 194, 210, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 86% 74%, rgba(235, 134, 158, 0.12) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg opacity='0.11'%3E%3Cpath d='M48 64 C32 50, 26 30, 38 22 C47 16, 56 22, 58 29 C60 22, 69 16, 78 22 C90 30, 84 50, 48 64 Z' fill='none' stroke='%23d13b5c' stroke-width='3.2'/%3E%3Cpath d='M165 150 C150 138, 146 122, 156 116 C163 111, 170 116, 172 122 C174 116, 181 111, 188 116 C198 122, 194 138, 165 150 Z' fill='%23e86f8c' opacity='0.5'/%3E%3Ctext x='115' y='52' font-family='Georgia,serif' font-style='italic' font-size='22' fill='%23c43554' transform='rotate(-12 115 52)'%3Elove%3C/text%3E%3Ctext x='22' y='182' font-family='Georgia,serif' font-style='italic' font-size='20' fill='%23c43554' transform='rotate(9 22 182)'%3Elove%3C/text%3E%3Cpath d='M154 78 C158 72, 166 73, 168 78 C170 73, 178 72, 182 78 C178 86, 170 90, 168 92 C166 90, 158 86, 154 78 Z' fill='none' stroke='%239b233d' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E");
+  box-shadow:
+    0 32px 90px rgba(8, 2, 12, 0.65),
+    0 4px 16px rgba(8, 2, 12, 0.35),
+    inset 0 0 60px rgba(212, 168, 126, 0.22);
+  border: 1px solid rgba(214, 176, 148, 0.55);
+  transform-origin: center top;
+  animation: unfoldPaper 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes unfoldPaper {
+  from { opacity: 0; transform: translateY(34px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Decorative corner tape & collage header */
+.collage-header {
+  position: relative;
+  margin-bottom: 34px;
+  padding-bottom: 28px;
+  border-bottom: 1.5px dashed rgba(184, 41, 72, 0.24);
+}
+
+.collage-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.tag-memories {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 18px 9px;
+  background: #ffffff;
+  border: 1px solid #eadad2;
+  box-shadow: 0 5px 14px rgba(82, 34, 46, 0.14);
+  font-family: 'Caveat', cursive;
+  font-size: 1.48rem;
+  font-weight: 700;
+  color: #2c1e22;
+  transform: rotate(-3deg);
+}
+
+.tag-memories .mini-bow {
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 24px;
+}
+
+.tag-memories .mini-bow .svg-sticker.satin-bow {
+  width: 34px;
+  height: 24px;
+}
+
+.badge-december {
+  font-family: 'Dancing Script', cursive;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 700;
+  color: #2f1a20;
+  padding: 2px 18px;
+  background: linear-gradient(180deg, transparent 32%, rgba(249, 179, 200, 0.72) 34%, rgba(249, 179, 200, 0.72) 82%, transparent 84%);
+  transform: rotate(-4deg);
+  filter: drop-shadow(0 3px 6px rgba(166, 70, 96, 0.16));
+}
+
+.vintage-plate {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 14px;
+  border: 2px solid #754e52;
+  border-radius: 6px;
+  background: #f5ede0;
+  box-shadow: 0 4px 10px rgba(58, 28, 36, 0.15);
+  transform: rotate(2deg);
+}
+
+.vintage-plate .plate-top {
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  color: #754e52;
+}
+
+.vintage-plate .plate-main {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.95rem;
+  color: #9e223d;
+  letter-spacing: 0.06em;
+}
+
+.vintage-plate .plate-sub {
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: #5b3a40;
+}
+
+/* Centerpiece Fingerprint Heart + Sun/Moon/Stars Quote (from Image 2) */
+.hero-emblem-cluster {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 14px auto 26px;
+  max-width: 440px;
+}
+
+.hero-fp-wrap {
+  position: relative;
+  width: 230px;
+  height: 204px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-fp-wrap .fp-heart {
+  width: 215px;
+  height: 196px;
+  filter: drop-shadow(0 6px 14px rgba(176, 40, 68, 0.18));
+}
+
+.hero-sun-moon-strips {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.paper-strip {
+  display: inline-block;
+  padding: 3px 11px;
+  background: rgba(250, 243, 230, 0.94);
+  color: #361d24;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 0.96rem;
+  line-height: 1.2;
+  box-shadow: 0 3px 8px rgba(56, 20, 32, 0.16);
+  border-radius: 2px;
+}
+
+.paper-strip.s1 { transform: rotate(-1.5deg); }
+.paper-strip.s2 { transform: rotate(1.2deg); }
+.paper-strip.s3 { transform: rotate(-0.8deg); }
+
+.letter-main-title {
+  text-align: center;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(1.9rem, 4.2vw, 2.75rem);
+  line-height: 1.15;
+  color: var(--crimson-deep);
+  margin-top: 8px;
+  letter-spacing: 0.03em;
+}
+
+.letter-main-subtitle {
+  text-align: center;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(1.12rem, 2.4vw, 1.45rem);
+  line-height: 1.3;
+  color: var(--crimson);
+  margin-top: 8px;
+  letter-spacing: 0.05em;
+}
+
+/* =========================================
+   CHAPTERS & PARAGRAPH FORMATTING
+   ========================================= */
+.letter-section {
+  position: relative;
+  margin-bottom: 34px;
+  scroll-margin-top: 28px;
+}
+
+.section-scrap-divider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 28px 0 22px;
+}
+
+.kraft-tag {
+  position: relative;
+  display: inline-block;
+  padding: 7px 22px 8px;
+  background: linear-gradient(135deg, #d1ab82, #bd9268);
+  color: #2f1a12;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  clip-path: polygon(2% 6%, 98% 0%, 100% 42%, 97% 95%, 4% 100%, 0% 56%);
+  box-shadow: 0 4px 10px rgba(72, 42, 24, 0.22);
+  transform: rotate(-1.4deg);
+}
+
+.cutout-quote-pill {
+  display: inline-block;
+  padding: 6px 15px;
+  background: #ebe4dc;
+  color: #2f1d22;
+  font-family: 'Special Elite', 'Courier Prime', monospace;
+  font-size: 0.88rem;
+  transform: rotate(1.3deg);
+  box-shadow: 0 3px 9px rgba(56, 22, 32, 0.16);
+  border-left: 3px solid rgba(184, 41, 72, 0.45);
+}
+
+.chapter-subheading {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(1.22rem, 2.3vw, 1.52rem);
+  letter-spacing: 0.04em;
+  line-height: 1.32;
+  color: var(--crimson-deep);
+  margin: 4px 0 20px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(184, 41, 72, 0.22);
+}
+
+.p-lead-bold {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(1.35rem, 2.6vw, 1.65rem);
+  color: var(--crimson);
+  margin-bottom: 18px;
+  letter-spacing: 0.02em;
+}
+
+.p-normal {
+  font-size: 1.07rem;
+  line-height: 1.88;
+  color: var(--ink-deep);
+  margin-bottom: 16px;
+}
+
+.p-short-echo {
+  font-size: 1.08rem;
+  line-height: 1.72;
+  color: #4b2430;
+  margin-bottom: 9px;
+  padding-left: 14px;
+  border-left: 2px solid rgba(208, 86, 118, 0.34);
+}
+
+.p-short-version {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.24rem;
+  line-height: 1.52;
+  color: #7d1d38;
+  margin: 0 0 6px 20px;
+}
+
+.p-quote-block {
+  margin: 18px 0 20px;
+  padding: 16px 22px;
+  background: rgba(255, 251, 245, 0.88);
+  border-left: 3px solid var(--kraft-dark);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: 1.2rem;
+  line-height: 1.65;
+  color: #532a35;
+  box-shadow: 0 4px 12px rgba(72, 30, 40, 0.08);
+}
+
+.p-cutout-bold {
+  position: relative;
+  margin: 22px 0;
+  padding: 15px 22px;
+  background: linear-gradient(125deg, #fffdf8 0%, #f5eadb 100%);
+  border: 1px solid rgba(206, 146, 158, 0.42);
+  border-left: 4px solid var(--crimson);
+  border-radius: 3px;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: 1.28rem;
+  line-height: 1.5;
+  color: var(--crimson-deep);
+  box-shadow: 0 6px 18px rgba(84, 30, 44, 0.1);
+  transform: rotate(-0.35deg);
+}
+
+.p-cutout-bold::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: 24px;
+  width: 58px;
+  height: 16px;
+  background: rgba(244, 178, 198, 0.62);
+  transform: rotate(3deg);
+}
+
+.inline-highlight {
+  font-weight: 700;
+  color: var(--crimson-deep);
+  background: linear-gradient(180deg, transparent 58%, rgba(255, 191, 210, 0.62) 60%);
+  padding: 0 4px;
+}
+
+/* Polaroid Scrapbook Cards (College Memories & Future Dreams) */
+.polaroid-card {
+  position: relative;
+  margin: 24px auto;
+  max-width: 440px;
+  padding: 14px 14px 20px;
+  background: #fffdfb;
+  border: 1px solid #eadccf;
+  box-shadow: 0 12px 30px rgba(64, 24, 38, 0.18);
+  transform: rotate(-1.2deg);
+  transition: transform 0.3s ease;
+}
+
+.polaroid-card:hover {
+  transform: rotate(0deg) scale(1.015);
+}
+
+.polaroid-card::before {
+  content: '';
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 96px;
+  height: 22px;
+  background: rgba(243, 182, 200, 0.68);
+  border-left: 2px dotted rgba(255, 255, 255, 0.6);
+  border-right: 2px dotted rgba(255, 255, 255, 0.6);
+}
+
+.polaroid-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 2px;
+  margin-bottom: 12px;
+}
+
+.polaroid-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+
+.polaroid-title {
+  font-family: 'Caveat', cursive;
+  font-size: 1.48rem;
+  font-weight: 700;
+  color: var(--crimson-deep);
+}
+
+.polaroid-date {
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.72rem;
+  color: #8b6069;
+}
+
+.polaroid-caption {
+  font-family: 'Special Elite', 'Courier Prime', monospace;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: #4f3138;
+}
+
+/* Scrapbook Stickers Row & Floats */
+.sticker-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin: 22px 0;
+}
+
+.sticker-item {
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  user-select: none;
+}
+
+.sticker-item:hover {
+  transform: scale(1.07) rotate(0deg) !important;
+}
+
+.sticker-item img {
+  display: block;
+  max-width: 215px;
+  max-height: 195px;
+  width: auto;
+  height: auto;
+  filter: drop-shadow(0 8px 16px rgba(68, 28, 38, 0.2));
+  mix-blend-mode: multiply;
+}
+
+.sticker-item.has-png img {
+  mix-blend-mode: normal;
+  filter: drop-shadow(0 8px 14px rgba(68, 28, 38, 0.22));
+}
+
+.sticker-item.has-png.multiply-blend img {
+  mix-blend-mode: multiply;
+  filter: none;
+}
+
+.svg-sticker {
+  display: block;
+  filter: drop-shadow(0 6px 12px rgba(64, 24, 36, 0.18));
+}
+
+.svg-sticker.evil-eye { width: 88px; height: 88px; }
+.svg-sticker.kiss-mark { width: 112px; height: 78px; }
+.svg-sticker.satin-bow { width: 92px; height: 66px; }
+.svg-sticker.cute-penguins { width: 136px; height: 114px; }
+.svg-sticker.cute-ducks { width: 140px; height: 116px; }
+.svg-sticker.cute-bunny { width: 116px; height: 116px; }
+
+.washi-pin {
+  position: relative;
+}
+
+.washi-pin::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%) rotate(4deg);
+  width: 56px;
+  height: 15px;
+  background: rgba(242, 174, 195, 0.65);
+  pointer-events: none;
+}
+
+/* Sign-off & Footer */
+.signoff-block {
+  margin-top: 34px;
+  padding-top: 26px;
+  border-top: 1.5px dashed rgba(184, 41, 72, 0.26);
+  text-align: center;
+}
+
+.p-signoff-kiss {
+  font-family: 'Caveat', cursive;
+  font-size: clamp(1.85rem, 4vw, 2.55rem);
+  font-weight: 700;
+  color: var(--crimson);
+  margin: 12px 0;
+}
+
+.p-signoff-bold {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: 1.42rem;
+  color: var(--crimson-deep);
+  margin: 8px 0 12px;
+}
+
+.p-signoff-name {
+  font-family: 'Dancing Script', cursive;
+  font-size: clamp(2.1rem, 4.4vw, 2.8rem);
+  font-weight: 700;
+  color: var(--crimson-deep);
+  margin: 6px 0 8px;
+  line-height: 1.25;
+}
+
+/* =========================================
+   STARRY POEM KEEPSAKE INSERT
+   ========================================= */
+.poem-section-wrap {
+  margin-top: 46px;
+  padding-top: 14px;
+}
+
+.poem-keepsake-card {
+  position: relative;
+  padding: 48px clamp(22px, 5vw, 56px) 52px;
+  border-radius: 10px;
+  background-color: #1f122a;
+  background-image:
+    radial-gradient(circle at 22% 14%, rgba(114, 214, 180, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 82% 28%, rgba(242, 134, 178, 0.16) 0%, transparent 48%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23fff2d6' opacity='0.28'%3E%3Ccircle cx='28' cy='34' r='1.3'/%3E%3Ccircle cx='120' cy='24' r='1.6'/%3E%3Ccircle cx='158' cy='78' r='1.1'/%3E%3Ccircle cx='66' cy='96' r='1.5'/%3E%3Ccircle cx='34' cy='148' r='1.2'/%3E%3Ccircle cx='140' cy='144' r='1.4'/%3E%3Cpath d='M92 52 L94 58 L100 60 L94 62 L92 68 L90 62 L84 60 L90 58 Z' opacity='0.45'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(160deg, #271535 0%, #190e24 55%, #2c1733 100%);
+  color: #fdf4ea;
+  border: 1px solid rgba(255, 216, 224, 0.28);
+  box-shadow:
+    0 22px 54px rgba(14, 5, 22, 0.48),
+    inset 0 0 42px rgba(255, 194, 216, 0.08);
+  text-align: center;
+}
+
+.poem-keepsake-card::before,
+.poem-keepsake-card::after {
+  content: '';
+  position: absolute;
+  top: -11px;
+  width: 82px;
+  height: 22px;
+  background: rgba(246, 186, 206, 0.65);
+  border-left: 2px dotted rgba(255, 255, 255, 0.6);
+  border-right: 2px dotted rgba(255, 255, 255, 0.6);
+}
+
+.poem-keepsake-card::before {
+  left: 28px;
+  transform: rotate(-4deg);
+}
+
+.poem-keepsake-card::after {
+  right: 28px;
+  transform: rotate(4deg);
+}
+
+.poem-header {
+  margin-bottom: 32px;
+  padding-bottom: 22px;
+  border-bottom: 1px dashed rgba(255, 212, 224, 0.28);
+}
+
+.poem-star-tag {
+  display: inline-block;
+  padding: 5px 14px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background: rgba(255, 218, 228, 0.12);
+  border: 1px solid rgba(255, 214, 224, 0.3);
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  color: #ffdce7;
+}
+
+.poem-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(1.75rem, 3.8vw, 2.45rem);
+  line-height: 1.22;
+  color: #fff6ed;
+  margin-bottom: 8px;
+}
+
+.poem-subtitle {
+  font-family: 'Dancing Script', cursive;
+  font-size: 1.65rem;
+  color: #ffb8cc;
+}
+
+.poem-stanzas {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 52ch;
+  margin: 0 auto;
+}
+
+.poem-stanza {
+  font-family: 'Lora', Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.85;
+  color: rgba(255, 245, 238, 0.92);
+}
+
+.poem-stanza-bold {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: 1.32rem;
+  line-height: 1.62;
+  color: #ffd6e2;
+  padding: 12px 18px;
+  background: rgba(255, 200, 218, 0.08);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 200, 218, 0.18);
+}
+
+.poem-stanza-finale {
+  font-size: 1.65rem;
+  color: #ffe3b8;
+  background: rgba(255, 198, 156, 0.1);
+  border-color: rgba(255, 216, 172, 0.35);
+}
+
+.poem-stanza-signoff {
+  font-family: 'Dancing Script', cursive;
+  font-size: 2rem;
+  color: #ffb5c8;
+  margin-top: 6px;
+}
+
+.p-signoff-sub {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.18rem;
+  color: #5c313d;
+  max-width: 520px;
+  margin: 0 auto 24px;
+}
+
+.footer-seal-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.footer-wax-seal {
+  width: 82px;
+  height: 82px;
+  filter: drop-shadow(0 6px 14px rgba(132, 20, 44, 0.35));
+}
+
+.kiss-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 26px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(184, 41, 72, 0.45);
+  background: linear-gradient(135deg, #c93253, #9e1b39);
+  color: #fff8f5;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.24rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(158, 27, 57, 0.34);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.kiss-back-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 14px 30px rgba(158, 27, 57, 0.46);
+}
+
+.kiss-feedback {
+  min-height: 24px;
+  font-family: 'Caveat', cursive;
+  font-size: 1.42rem;
+  color: var(--crimson);
+  font-weight: 700;
+}
+
+/* Floating clicked-sticker DOM hearts */
+.floating-pop-heart {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  font-size: 1.35rem;
+  animation: popHeartFloat 1.4s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+}
+
+@keyframes popHeartFloat {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+  20% { opacity: 1; transform: translate(-50%, -18px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -95px) scale(0.85); }
+}
+
+/* Responsive adjustments */
+@media (max-width: 1080px) {
+  .chapter-rail {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .hud-bar {
+    padding: 12px 14px;
+  }
+  .hud-badge {
+    font-size: 0.7rem;
+    padding: 7px 12px;
+  }
+  .hud-pill {
+    font-size: 0.72rem;
+    padding: 7px 12px;
+  }
+  .scrapbook-paper {
+    padding: 40px 20px 54px;
+  }
+  .section-scrap-divider {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .sticker-item img {
+    max-width: 175px;
+    max-height: 165px;
+  }
+}

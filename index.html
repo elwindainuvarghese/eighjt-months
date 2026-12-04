@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Home Is You — Eight Months With My Cianna ❤️ | Elwin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Dancing+Script:wght@600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Special+Elite&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Fullscreen Three.js Canvas -->
+      <canvas id="scene-canvas" aria-label="Interactive 3D romantic home scene"></canvas>
+
+      <!-- Subtle vignette overlay -->
+      <div class="vignette-overlay" aria-hidden="true"></div>
+
+      <!-- Top Floating Controls -->
+      <header class="hud-bar">
+        <div class="hud-badge">
+          <span class="badge-dot"></span>
+          <span class="badge-text">8 Months • Dec 2026 • Elwin &amp; Cianna</span>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-home-return" class="hud-pill hidden" type="button" title="Step back outside to our home">
+            <span class="pill-icon">🏡</span>
+            <span>Our Home</span>
+          </button>
+          <button id="btn-audio" class="hud-pill" type="button" aria-pressed="false" title="Toggle cozy music box &amp; hearth ambiance">
+            <span class="pill-icon" id="audio-icon">🎵</span>
+            <span id="audio-label">Play Melody</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- STAGE 1: OUTSIDE THE HOME -->
+      <section id="overlay-outside" class="stage-overlay active" aria-live="polite">
+        <div class="outside-caption">
+          <div class="scrap-pill-tag">December • 8 Months of Us</div>
+          <h1 class="outside-title">Every road leads back home to you, Cianna.</h1>
+          <p class="outside-subtitle">
+            I built a quiet little home under the northern stars with something waiting on the table inside for you.
+          </p>
+        </div>
+
+        <div class="outside-cta-wrap">
+          <button id="btn-enter-home" class="romantic-cta" type="button">
+            <span class="cta-glow"></span>
+            <span class="cta-text">Open Our Door &amp; Come Home</span>
+            <span class="cta-arrow">→</span>
+          </button>
+          <span class="hint-text">Or click the glowing front door • Drag gently to look around</span>
+        </div>
+      </section>
+
+      <!-- STAGE 2: INSIDE AT THE HEARTH / DESK WITH SEALED ENVELOPE -->
+      <section id="overlay-inside" class="stage-overlay" aria-live="polite">
+        <div class="inside-caption">
+          <div class="scrap-pill-tag soft">Welcome Home, My Angel</div>
+          <h2 class="inside-title">There is a letter waiting for you by the hearth.</h2>
+          <p class="inside-subtitle">
+            Tied with our red string and sealed with a kiss. Tap the wax seal to open it.
+          </p>
+        </div>
+
+        <div class="inside-cta-wrap">
+          <button id="btn-open-letter" class="romantic-cta seal-cta" type="button">
+            <span class="cta-glow"></span>
+            <span class="cta-text">Break the Wax Seal &amp; Read</span>
+            <span class="cta-arrow">💌</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- STAGE 3: THE SCRAPBOOK LOVE LETTER -->
+      <main id="letter-stage" class="letter-stage" aria-hidden="true">
+        <div class="letter-scroll-area" id="letter-scroll-area">
+          <!-- Interactive chapter mood tracker (subtle floating ribbon on desktop) -->
+          <nav class="chapter-rail" id="chapter-rail" aria-label="Letter moments">
+            <button class="chapter-dot active" data-target="sec-opening" title="To My Home">
+              <span class="dot-marker"></span>
+              <span class="dot-label">My Home</span>
+            </button>
+            <button class="chapter-dot" data-target="sec-care" title="The Little Things">
+              <span class="dot-marker"></span>
+              <span class="dot-label">Little Things</span>
+            </button>
+            <button class="chapter-dot" data-target="sec-college" title="Our Little College World">
+              <span class="dot-marker"></span>
+              <span class="dot-label">College World</span>
+            </button>
+            <button class="chapter-dot" data-target="sec-falling" title="The Girl I Keep Falling For">
+              <span class="dot-marker"></span>
+              <span class="dot-label">Falling For You</span>
+            </button>
+            <button class="chapter-dot" data-target="sec-strength" title="The Times When You Were There">
+              <span class="dot-marker"></span>
+              <span class="dot-label">Your Courage</span>
+            </button>
+            <button class="chapter-dot" data-target="sec-giveback" title="Giving Back">
+              <span class="dot-marker"></span>
+              <span class="dot-label">Giving Back</span>
+            </button>
+            <button class="chapter-dot" data-target="sec-dreams" title="Our Little Plans, Our Big Future">
+              <span class="dot-marker"></span>
+              <span class="dot-label">Our Future</span>
+            </button>
+            <button class="chapter-dot" data-target="sec-closing" title="And Finally, My Baby">
+              <span class="dot-marker"></span>
+              <span class="dot-label">Always Yours</span>
+            </button>
+            <button class="chapter-dot" data-target="sec-poem" title="If The Stars Could Speak">
+              <span class="dot-marker"></span>
+              <span class="dot-label">Starry Poem</span>
+            </button>
+          </nav>
+
+          <!-- The Scrapbook Parchment Sheet -->
+          <article id="scrapbook-letter" class="scrapbook-paper">
+            <!-- Letter content dynamically rendered with full fidelity from letterData.ts -->
+          </article>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
