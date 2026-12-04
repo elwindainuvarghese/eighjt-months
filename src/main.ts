@@ -34,7 +34,7 @@ const handleFirstInteraction = (e: Event): void => {
   if (e.target instanceof Element && e.target.closest('#btn-audio')) {
     return;
   }
-  void audioEngine.startOnGesture();
+  void audioEngine.startOnGesture(0.54);
 };
 window.addEventListener('pointerdown', handleFirstInteraction, { capture: true });
 window.addEventListener('keydown', handleFirstInteraction, { capture: true });
@@ -53,13 +53,14 @@ const homeScene = new RomanticHomeScene(canvas, {
 
 function triggerEnterHome(): void {
   overlayOutside.classList.remove('active');
-  void audioEngine.startOnGesture();
+  void audioEngine.startOnGesture(0.54);
   audioEngine.playDoorChime();
   homeScene.enterHome();
 }
 
 function triggerOpenLetter(): void {
   overlayInside.classList.remove('active');
+  void audioEngine.startOnGesture(0.76);
   audioEngine.playSealSparkle();
   homeScene.openSeal();
 }
@@ -68,6 +69,7 @@ function showLetterStage(): void {
   letterStage.classList.add('active');
   letterStage.setAttribute('aria-hidden', 'false');
   btnHomeReturn.classList.remove('hidden');
+  audioEngine.setSceneVolume(0.76, 1800);
   letterScrollArea.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
 }
 
@@ -76,6 +78,7 @@ function returnToHome(): void {
   letterStage.setAttribute('aria-hidden', 'true');
   overlayInside.classList.remove('active');
   btnHomeReturn.classList.add('hidden');
+  audioEngine.setSceneVolume(0.54, 1500);
   homeScene.returnOutside();
   window.setTimeout(() => {
     overlayOutside.classList.add('active');

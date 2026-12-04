@@ -1,7 +1,8 @@
 /**
  * Romantic audio controller for "Crazy For You" (/assets/crazy-for-you.mp3)
- * with smooth ease-out fade-in at start, gentle S-curve fade-out at track end,
- * graceful pause/resume fades, and subtle Web Audio chimes for door & seal moments.
+ * Designed for smooth perceived-loudness fade-in at start (quadratic ease-in),
+ * silky end fade-out before track cutoff, seamless rest & restart while reading,
+ * and subtle Web Audio chimes for door & seal interactions.
  */
 export class RomanticAudioEngine {
   private audio: HTMLAudioElement;
@@ -10,20 +11,20 @@ export class RomanticAudioEngine {
   private userPaused = false;
   private isFadingOutToPause = false;
   private isRestartWaiting = false;
-  private targetVolume = 0.78;
+  private targetVolume = 0.76;
   private manualFadeStartVol = 0;
   private manualFadeTargetVol = 0;
   private manualFadeStartMs = 0;
   private manualFadeDurationMs = 0;
   private manualFadeAction: 'none' | 'fade-in' | 'fade-out-pause' = 'none';
-  private rafId: number | null = null;
+  private timerId: number | null = null;
   private restartTimer: number | null = null;
   private onStateChange?: (playing: boolean) => void;
 
-  private readonly startFadeSec = 2.4;
-  private readonly endFadeSec = 5.0;
-  private readonly endCutoffLeadSec = 0.25;
-  private readonly restartPauseMs = 2200;
+  private readonly startFadeSec = 3.5;
+  private readonly endFadeSec = 7.0;
+  private readonly endCutoffLeadSec = 0.8;
+  private readonly restartPauseMs = 2500;
 
   constructor(onStateChange?: (playing: boolean) => void) {
     this.onStateChange = onStateChange;
@@ -41,10 +42,6 @@ export class RomanticAudioEngine {
     return this.isPlaying;
   }
 
-  public getUserPaused(): boolean {
-    return this.userPaused;
-  }
-
   /**
    * Attempts gentle playback on initial load; falls back gracefully when browser
    * autoplay policy waits for the first click/tap gesture.
@@ -55,12 +52,30 @@ export class RomanticAudioEngine {
   }
 
   /**
-   * Called on first user interaction (e.g. clicking the door or anywhere on screen)
-   * if autoplay was initially blocked and user hasn't paused manually.
+   * Ensures music starts smoothly on gesture unless manually paused by the user.
    */
-  public async startOnGesture(): Promise<void> {
-    if (this.userPaused || this.isPlaying || this.isRestartWaiting) return;
-    await this.start(false);
+  public async startOnGesture(desiredVol = 0.76): Promise<void> {
+    this.targetVolume = desiredVol;
+    if (this.userPaused) return;
+    if (!this.isPlaying && !this.isRestartWaiting) {
+      await this.start(false);
+    } else if (this.isPlaying && this.manualFadeAction === 'none') {
+      const dur = this.audio.duration;
+      if (Number.isFinite(dur) && dur - this.audio.currentTime < this.endFadeSec) return;
+      // Smoothly adjust volume between outside ambience and reading warmth
+      this.beginManualFade(this.audio.volume, this.targetVolume, 1800, 'fade-in');
+      this.startMonitorLoop();
+    }
+  }
+
+  public setSceneVolume(desiredVol: number, durationMs = 1800): void {
+    this.targetVolume = desiredVol;
+    const dur = this.audio.duration;
+    if (Number.isFinite(dur) && dur - this.audio.currentTime < this.endFadeSec) return;
+    if (this.isPlaying && !this.isFadingOutToPause) {
+      this.beginManualFade(this.audio.volume, desiredVol, durationMs, 'fade-in');
+      this.startMonitorLoop();
+    }
   }
 
   public async toggle(): Promise<boolean> {
@@ -83,8 +98,8 @@ export class RomanticAudioEngine {
     }
 
     const fadeDurationMs =
-      fromUserToggle && this.audio.currentTime > 1 && this.audio.currentTime < (this.audio.duration || 999) - 6
-        ? 1000
+      fromUserToggle && this.audio.currentTime > 1 && this.audio.currentTime < (this.audio.duration || 999) - 8
+        ? 1200
         : this.startFadeSec * 1000;
 
     try {
@@ -113,7 +128,7 @@ export class RomanticAudioEngine {
     this.isPlaying = false;
     this.isFadingOutToPause = true;
     this.onStateChange?.(false);
-    this.beginManualFade(this.audio.volume, 0, 650, 'fade-out-pause');
+    this.beginManualFade(this.audio.volume, 0, 900, 'fade-out-pause');
     this.startMonitorLoop();
   }
 
@@ -131,28 +146,29 @@ export class RomanticAudioEngine {
   }
 
   private startMonitorLoop(): void {
-    if (this.rafId !== null) return;
-    const tick = () => {
+    if (this.timerId !== null) return;
+    // 50ms interval remains reliable even while scrolling or rendering heavy frames
+    this.timerId = window.setInterval(() => {
       this.updateAudioEnvelope();
-      if (this.isPlaying || this.manualFadeAction !== 'none') {
-        this.rafId = requestAnimationFrame(tick);
-      } else {
-        this.rafId = null;
+      if (!this.isPlaying && this.manualFadeAction === 'none') {
+        if (this.timerId !== null) {
+          window.clearInterval(this.timerId);
+          this.timerId = null;
+        }
       }
-    };
-    this.rafId = requestAnimationFrame(tick);
+    }, 50);
   }
 
   private updateAudioEnvelope(): void {
     const now = performance.now();
 
-    // 1. Handle smooth manual fade-in or fade-out-to-pause
     if (this.manualFadeAction !== 'none') {
       const t = Math.min(1, (now - this.manualFadeStartMs) / this.manualFadeDurationMs);
+      // Quadratic ease-in for gentle perceived-loudness fade-in; smooth fade-out
       const eased =
         this.manualFadeAction === 'fade-in'
-          ? 1 - Math.pow(1 - t, 3)
-          : t * t;
+          ? t * t
+          : 1 - (1 - t) * (1 - t);
       const v = this.manualFadeStartVol + (this.manualFadeTargetVol - this.manualFadeStartVol) * eased;
       this.audio.volume = Math.max(0, Math.min(1, v));
 
@@ -168,7 +184,6 @@ export class RomanticAudioEngine {
 
     if (!this.isPlaying) return;
 
-    // 2. Smoothly shape the natural intro & outro envelope of the track
     const dur = this.audio.duration;
     const cur = this.audio.currentTime;
     if (!Number.isFinite(dur) || dur <= 0) return;
@@ -181,14 +196,17 @@ export class RomanticAudioEngine {
       return;
     }
 
-    let envelope = 1;
     if (remaining < this.endFadeSec) {
-      // Raised-cosine S-curve fade-out into complete stillness before track cutoff
-      const p = Math.max(0, Math.min(1, (remaining - this.endCutoffLeadSec) / (this.endFadeSec - this.endCutoffLeadSec)));
-      envelope = 0.5 * (1 - Math.cos(Math.PI * p));
+      // Smooth squared-sine taper down to complete silence before track end
+      const p = Math.max(
+        0,
+        Math.min(1, (remaining - this.endCutoffLeadSec) / (this.endFadeSec - this.endCutoffLeadSec))
+      );
+      const envelope = p * p;
+      this.audio.volume = Math.max(0, Math.min(1, this.targetVolume * envelope));
+    } else {
+      this.audio.volume = this.targetVolume;
     }
-
-    this.audio.volume = Math.max(0, Math.min(1, this.targetVolume * envelope));
   }
 
   private handleTrackEnded(): void {
@@ -203,7 +221,6 @@ export class RomanticAudioEngine {
       return;
     }
 
-    // Brief peaceful breath after the outro fades out, then softly swell back in
     this.isRestartWaiting = true;
     this.restartTimer = window.setTimeout(() => {
       this.isRestartWaiting = false;
@@ -223,8 +240,8 @@ export class RomanticAudioEngine {
   public playDoorChime(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.playOneShotBell(523.25, 0, 0.055, 1.5, ctx);
-    this.playOneShotBell(659.25, 0.16, 0.055, 1.9, ctx);
+    this.playOneShotBell(523.25, 0, 0.05, 1.5, ctx);
+    this.playOneShotBell(659.25, 0.16, 0.05, 1.9, ctx);
   }
 
   public playSealSparkle(): void {
@@ -232,7 +249,7 @@ export class RomanticAudioEngine {
     if (!ctx) return;
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((n, idx) => {
-      this.playOneShotBell(n, idx * 0.07, 0.042, 1.6, ctx);
+      this.playOneShotBell(n, idx * 0.07, 0.04, 1.6, ctx);
     });
   }
 
